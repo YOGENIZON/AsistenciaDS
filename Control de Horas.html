@@ -1,0 +1,304 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Control de Horas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+/* Layout: carga de archivo, indicadores, tres gráficos, tabla de empleados y calendario mensual del empleado elegido */
+:root{
+  --bg:#f3f5f8; --surface:#ffffff; --ink:#18212f; --ink2:#4a5668; --muted:#7a8699; --line:#e1e6ee;
+  --accent:#1f5fd1; --accent-soft:#e6eefc; --bar:#3b73d9;
+  --good:#1a7f4b; --good-soft:#e3f4ea; --warn:#9a5b00; --warn-soft:#fdf0d5; --bad:#b4281f; --bad-soft:#fbe5e3;
+  --f-head:'Space Grotesk',system-ui,sans-serif; --f-body:'Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10151d; --surface:#18202b; --ink:#e8edf5; --ink2:#aab5c6; --muted:#7f8ba0; --line:#283241;
+  --accent:#6ea0ff; --accent-soft:#1d2c47; --bar:#5b8ef0;
+  --good:#4cc38a; --good-soft:#15332a; --warn:#f0b14a; --warn-soft:#3a2d12; --bad:#ff7f73; --bad-soft:#3d1f1c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10151d; --surface:#18202b; --ink:#e8edf5; --ink2:#aab5c6; --muted:#7f8ba0; --line:#283241;
+  --accent:#6ea0ff; --accent-soft:#1d2c47; --bar:#5b8ef0;
+  --good:#4cc38a; --good-soft:#15332a; --warn:#f0b14a; --warn-soft:#3a2d12; --bad:#ff7f73; --bad-soft:#3d1f1c; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-body);margin:0;
+  padding-block:0 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--f-head);margin:0;text-wrap:balance}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-top:20px}
+.top h1{font-size:24px;letter-spacing:-.01em} .top .sub{color:var(--ink2);margin-top:2px}
+.btn{font:500 13px var(--f-body);border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;border-radius:8px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,th button:focus-visible,tr[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+:root[data-theme="dark"] .btn.primary,:root[data-theme="dark"] .chip[aria-pressed="true"]{color:#0b1220}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.primary,:root:not([data-theme="light"]) .chip[aria-pressed="true"]{color:#0b1220}}
+.drop{border:1.5px dashed var(--line);border-radius:10px;background:var(--surface);padding:10px 14px;color:var(--ink2)}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.pill{display:inline-block;font-size:12px;font-weight:500;padding:2px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.pill.good{background:var(--good-soft);color:var(--good)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.bad{background:var(--bad-soft);color:var(--bad)}
+.alert{border-radius:10px;padding:12px 16px;background:var(--warn-soft);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.card h2{font-size:15px;margin-bottom:2px} .hint{color:var(--muted);font-size:12px;margin-bottom:12px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{border:1px solid var(--line);background:var(--surface);color:var(--ink2);border-radius:99px;padding:5px 12px;font:500 12.5px var(--f-body);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
+.kpi .l{font-size:12px;color:var(--ink2)} .kpi .v{font:600 24px var(--f-head);margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12px;color:var(--muted)} .kpi.neg .v{color:var(--bad)}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.bars{display:flex;flex-direction:column;gap:7px}
+.bar{display:grid;grid-template-columns:minmax(80px,38%) 1fr auto;gap:8px;align-items:center;font-size:12.5px}
+.bar .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink2)}
+.bar .t{height:12px;background:var(--accent-soft);border-radius:0 4px 4px 0;position:relative}
+.bar .f{position:absolute;inset:0 auto 0 0;background:var(--bar);border-radius:0 4px 4px 0;min-width:2px}
+.bar .x{font-variant-numeric:tabular-nums;min-width:50px;text-align:right}
+.daily{display:flex;align-items:flex-end;gap:3px;height:150px;border-bottom:1px solid var(--line);padding-top:8px}
+.daily div{flex:1;min-width:0;background:var(--bar);border-radius:3px 3px 0 0;min-height:2px}
+.daily div:hover{background:var(--accent)}
+.dl{display:flex;gap:3px;font-size:10.5px;color:var(--muted);margin-top:4px}.dl span{flex:1;text-align:center;min-width:0;overflow:hidden}
+.empty{color:var(--muted);padding:18px 0;text-align:center}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+input[type=text],select{font:13px var(--f-body);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:6px 9px}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:10px;max-height:480px}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:var(--surface);color:var(--ink2);font-weight:600;font-size:11.5px;z-index:1}
+th button{all:unset;cursor:pointer} th:hover{color:var(--accent)}
+td:nth-child(-n+3),th:nth-child(-n+3){text-align:left}
+td:nth-child(2){white-space:normal;min-width:170px}
+tbody tr{cursor:pointer} tbody tr:hover{background:var(--accent-soft)} tbody tr.sel{background:var(--accent-soft);box-shadow:inset 3px 0 var(--accent)}
+tfoot td{font-weight:600;background:var(--bg)}
+.note{font-size:12px;color:var(--muted)}
+/* calendario */
+.chead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cstats{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:12px}
+.cstats div{min-width:110px}.cstats b{display:block;font:600 18px var(--f-head);font-variant-numeric:tabular-nums}.cstats span{font-size:12px;color:var(--ink2)}
+.calwrap{overflow-x:auto}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(78px,1fr));gap:4px;min-width:560px}
+.cal .dh{font-size:11.5px;font-weight:600;color:var(--ink2);text-align:center;padding:4px 0}
+.cal .c{border:1px solid var(--line);border-radius:8px;min-height:84px;padding:6px 7px;display:flex;flex-direction:column;gap:2px;font-variant-numeric:tabular-nums;min-width:0}
+.cal .c .d{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink2)}
+.cal .c .h{font:600 15px var(--f-head);margin-top:auto} .cal .c .t{font-size:11px;color:var(--ink2);overflow-wrap:anywhere}
+.cal .c.ok{background:var(--good-soft)} .cal .c.late,.cal .c.half{background:var(--warn-soft)} .cal .c.abs{background:var(--bad-soft)}
+.cal .c.off{background:transparent;color:var(--muted)} .cal .c.blank{border:none}
+.s-ok{color:var(--good)}.s-late,.s-half{color:var(--warn)}.s-abs{color:var(--bad)}.s-off{color:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--ink2);margin-top:12px}
+.legend b{font-weight:600}
+.vacioMsg{display:none}
+body.vacio .vacioMsg{display:block}
+body.vacio :is(.kpis,.charts,#tblcard,#calcard,#filters,#foot){display:none}
+@media (prefers-reduced-motion:no-preference){.bar .f{transition:width .3s}}
+</style>
+
+<div class="wrap">
+  <div class="top">
+    <div><h1>Control de Horas</h1><div class="sub" id="sub">Carga el reporte del reloj de asistencia (.xls o .xlsx)</div></div>
+    <div><button class="btn primary" id="pick">Cargar archivo</button><input type="file" id="file" accept=".xls,.xlsx,.xlsm" hidden></div>
+  </div>
+  <div class="drop" id="drop">Arrastra aquí el archivo <b>AllReport.xls</b> o usa “Cargar archivo”. Se lee en tu navegador y no se envía a ningún servidor. No guarda nada: cada vez que subes un archivo ves solo sus datos.</div>
+  <div id="banner"></div>
+  <div class="card vacioMsg"><h2>Sin datos todavía</h2><div class="hint" style="margin:0">Al cargar el reporte verás los días y horas trabajadas de cada empleado, con un calendario mensual por persona.</div></div>
+  <div id="alerts"></div>
+  <div class="filters" id="filters"></div>
+  <div class="kpis" id="kpis"></div>
+
+  <div class="charts">
+    <div class="card"><h2>Cumplimiento de horas por departamento</h2><div class="hint">Horas trabajadas sobre horas esperadas</div><div class="bars" id="cDept"></div></div>
+    <div class="card"><h2>Más minutos de tardanza</h2><div class="hint">Llegadas tarde y salidas tempranas, 10 empleados</div><div class="bars" id="cTop"></div></div>
+    <div class="card"><h2>Ausentes por día</h2><div class="hint">Empleados sin ninguna marca ese día</div><div id="cDay"></div></div>
+  </div>
+
+  <div class="card" id="tblcard">
+    <div class="tools">
+      <div><h2>Empleados</h2><div class="hint" style="margin:0">Haz clic en un empleado para ver su calendario.</div></div>
+      <div class="filters"><input type="text" id="q" placeholder="Buscar empleado o ID" aria-label="Buscar"><label class="note"><input type="checkbox" id="onlyNov"> Solo con novedades</label><button class="btn" id="copy">Copiar tabla</button></div>
+    </div>
+    <div class="tw" style="margin-top:12px"><table id="tbl"></table></div>
+  </div>
+
+  <div class="card" id="calcard">
+    <div class="chead">
+      <div><h2 id="calTitle">Calendario</h2><div class="hint" style="margin:0" id="calSub"></div></div>
+      <div class="filters"><button class="btn" id="prev" aria-label="Empleado anterior">←</button><select id="emp" aria-label="Empleado"></select><button class="btn" id="next" aria-label="Empleado siguiente">→</button></div>
+    </div>
+    <div class="cstats" id="cstats"></div>
+    <div class="calwrap"><div class="cal" id="cal"></div></div>
+    <div class="legend"><span><b class="s-ok">✓</b> Trabajó</span><span><b class="s-late">T</b> Llegó tarde o salió temprano</span><span><b class="s-half">½</b> Una sola marca, sin horas</span><span><b class="s-abs">✗</b> Sin marcas en día laborable</span><span><b class="s-off">·</b> No laborable</span></div>
+    <div class="note" style="margin-top:8px">Las horas de cada día van de la primera a la última marca. El total “según reloj” viene del resumen del equipo y puede diferir un poco.</div>
+  </div>
+  <div class="note" id="foot">Resumen informativo del reloj de asistencia. Verifica los casos dudosos antes de usarlos para pagar nómina.</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const num=n=>Number(n||0).toLocaleString('es-DO');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const hm=s=>{if(s==null)return 0;const m=String(s).trim().match(/^(\d+):(\d+)/);return m?(+m[1])*60+(+m[2]):0};
+const tm=s=>{const m=String(s).match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):0};
+const H=m=>Math.floor(m/60)+':'+String(Math.round(m%60)).padStart(2,'0');
+const n0=v=>{const x=parseFloat(v);return isNaN(x)?0:x};
+const NOPUNCH=v=>v==null||v===''||v==='--:--'||v==='00:00';
+const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+
+let D={emps:[],days:[],period:'',source:'',y:0,m:0,nd:0,d0:1};
+let dept='Todos', sortK='absent', sortDir=-1, cur=null, rows=[];
+
+/* ---------- lectura ---------- */
+function parseWorkbook(wb){
+  const sh=wb.Sheets['Attendance Summary'];
+  if(!sh) throw new Error('No encontré la hoja "Attendance Summary". ¿Es el reporte AllReport del reloj?');
+  const a=XLSX.utils.sheet_to_json(sh,{header:1,defval:null,raw:true});
+  const h=a.findIndex(r=>r&&String(r[0]).trim()==='Employee ID');
+  if(h<0) throw new Error('No encontré la fila de encabezados en el resumen.');
+  let period='';
+  for(const r of a.slice(0,h)){const m=r&&r[0]&&String(r[0]).match(/Made Date:\s*(.+)/);if(m)period=m[1].trim()}
+  const pm=period.match(/(\d{4})\/(\d{2})\/(\d{2})\s*-\s*(\d{4})\/(\d{2})\/(\d{2})/);
+  if(!pm) throw new Error('No pude leer el periodo del reporte (Made Date).');
+  const y=+pm[1],m=+pm[2],d0=+pm[3],nd=Math.round((new Date(+pm[4],+pm[5]-1,+pm[6])-new Date(y,m-1,d0))/864e5)+1;
+  const emps=[];
+  for(const r of a.slice(h+2)){
+    if(!r||!r[0]||!String(r[0]).trim())continue;
+    const dm=String(r[13]??'').match(/(\d+)\s*\/\s*(\d+)/), sd=dm?+dm[1]:0, att=dm?+dm[2]:0;
+    emps.push({id:String(r[0]).trim(),name:String(r[1]??'').trim(),dept:String(r[2]??'Sin departamento').replace(/\s*\.\s*$/,'').trim()||'Sin departamento',
+      stdMin:hm(r[3]),actMin:hm(r[4]),lateN:n0(r[5]),lateM:n0(r[6]),leN:n0(r[7]),leM:n0(r[8]),otMin:hm(r[9])+hm(r[10]),lackN:n0(r[11]),
+      stdDays:sd,att,absent:r[14]!=null&&r[14]!==''?n0(r[14]):Math.max(0,sd-att)});
+  }
+  if(!emps.length) throw new Error('El resumen no tiene empleados.');
+  const rd=(name,first)=>{const w=wb.Sheets[name];if(!w)return {};const b=XLSX.utils.sheet_to_json(w,{header:1,defval:null,raw:true});
+    const hh=b.findIndex(r=>r&&String(r[0]).trim()==='Employee ID');if(hh<0)return {};const o={};
+    for(const r of b.slice(hh+2)){if(r&&r[0])o[String(r[0]).trim()]=r.slice(first,first+nd)}return o};
+  const sched=rd('Attendance Schedule',4), rec=rd('Attendance Record',3);
+  const dayMap={}, lateMap={};
+  wb.SheetNames.filter(n=>/^Attendance Abnormal/.test(n)).forEach(n=>{
+    const b=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:null,raw:true});
+    const hh=b.findIndex(r=>r&&String(r[0]).trim()==='Employee ID');if(hh<0)return;
+    for(const r of b.slice(hh+2)){
+      if(!r||!r[0]||!r[3])continue;
+      const date=String(r[3]), dd=+date.slice(-2), punched=[4,5,6,7,8,9,10,11].some(i=>!NOPUNCH(r[i]));
+      const d=dayMap[date]||(dayMap[date]={date,none:0});
+      if(!punched)d.none++;
+      else if(n0(r[12])||n0(r[13]))lateMap[String(r[0]).trim()+'|'+dd]={l:n0(r[12]),e:n0(r[13])};
+    }});
+  const days=Object.values(dayMap).sort((x,y)=>x.date<y.date?-1:1);
+  emps.forEach(e=>{e.cal=[];e.sumMin=0;
+    for(let i=0;i<nd;i++){
+      const sc=sched[e.id]?.[i]!=null&&sched[e.id][i]!=='', rc=rec[e.id]?.[i], wd=new Date(y,m-1,d0+i);
+      const u=[...new Set(rc?String(rc).split(/\s+/).filter(x=>/^\d{1,2}:\d{2}$/.test(x)):[])].sort((p,q)=>tm(p)-tm(q));
+      const lm=lateMap[e.id+'|'+wd.getDate()];
+      let st='off',min=0;
+      if(u.length>=2){min=tm(u[u.length-1])-tm(u[0]);st=lm?'late':'ok'}
+      else if(u.length===1)st=sc?'half':'off';
+      else if(sc)st='abs';
+      e.sumMin+=min;
+      e.cal.push({date:wd,st,min,in:u[0]||'',out:u.length>1?u[u.length-1]:'',lm});
+    }});
+  return {emps,days,period,y,m,nd,d0};
+}
+function loadFile(f){
+  const rd=new FileReader();
+  rd.onload=e=>{try{const r=parseWorkbook(XLSX.read(e.target.result,{type:'array'}));D={...r,source:f.name};dept='Todos';cur=null;$('banner').innerHTML='';init()}
+    catch(err){$('banner').innerHTML='<div class="alert"><strong>No pude leer el archivo.</strong> '+esc(err.message)+'</div>'}};
+  rd.readAsArrayBuffer(f);
+}
+
+/* ---------- pintado ---------- */
+const visible=()=>{
+  const q=$('q').value.trim().toLowerCase(),nov=$('onlyNov').checked;
+  return D.emps.filter(r=>(dept==='Todos'||r.dept===dept)&&(!q||(r.name+' '+r.id).toLowerCase().includes(q))&&(!nov||r.absent>0||r.lateM+r.leM>0||r.otMin>0||r.lackN>0));
+};
+function flags(r){const f=[];if(r.att===0)f.push(['bad','Sin marcas']);else if(r.absent>0)f.push(['warn','Ausencias']);
+  if(r.lateN+r.leN>0)f.push(['warn','Tardanza']);if(r.lackN>0)f.push(['warn','Marca incompleta']);if(r.otMin>0)f.push(['good','Horas extra']);return f}
+function paint(){
+  document.body.classList.toggle('vacio',!D.emps.length);
+  if(!D.emps.length){$('alerts').innerHTML='';return}
+  const v=visible(), sum=k=>v.reduce((t,r)=>t+r[k],0);
+  $('sub').textContent='Archivo: '+D.source+' · Periodo '+D.period.replace(/\//g,'-');
+  const noPunch=D.emps.filter(r=>r.att===0).length;
+  $('alerts').innerHTML=noPunch/D.emps.length>.3?`<div class="alert"><strong>${noPunch} de ${D.emps.length} empleados no tienen ninguna marca en todo el periodo.</strong> Suele indicar que no usan el reloj o que falta registrar su huella, no que faltaron. Revisa antes de usar estos datos.</div>`:'';
+  const stdD=sum('stdDays'),attD=sum('att'),act=sum('actMin'),std=sum('stdMin');
+  const K=(l,val,s,c='')=>`<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${val}</div><div class="s">${s||'&nbsp;'}</div></div>`;
+  $('kpis').innerHTML=K('Empleados',num(v.length),dept==='Todos'?'en el reporte':esc(dept))+
+    K('Días trabajados',stdD?(100*attD/stdD).toFixed(1)+'%':'—',num(attD)+' de '+num(stdD)+' días')+
+    K('Días de ausencia',num(sum('absent')),'',sum('absent')?'neg':'')+
+    K('Horas trabajadas',H(act)+' h','de '+H(std)+' h esperadas')+
+    K('Tardanza + salida',num(sum('lateM')+sum('leM'))+' min',num(sum('lateN')+sum('leN'))+' eventos')+
+    K('Horas extra',H(sum('otMin'))+' h','');
+  const bars=(el,items,f)=>{const mx=Math.max(...items.map(i=>i.v),0);
+    $(el).innerHTML=items.length&&mx>0?items.map(i=>`<div class="bar" title="${esc(i.n)}: ${f(i.v)}"><span class="n">${esc(i.n)}</span><span class="t"><span class="f" style="width:${100*i.v/mx}%"></span></span><span class="x">${f(i.v)}</span></div>`).join(''):'<div class="empty">Sin datos que mostrar.</div>'};
+  const bd={};D.emps.filter(r=>dept==='Todos'||r.dept===dept).forEach(r=>{const o=bd[r.dept]||(bd[r.dept]={a:0,s:0});o.a+=r.actMin;o.s+=r.stdMin});
+  bars('cDept',Object.entries(bd).map(([n,o])=>({n,v:o.s?100*o.a/o.s:0})).sort((a,b)=>b.v-a.v),x=>x.toFixed(0)+'%');
+  bars('cTop',[...v].map(r=>({n:r.name,v:r.lateM+r.leM})).filter(r=>r.v>0).sort((a,b)=>b.v-a.v).slice(0,10),x=>num(x)+' min');
+  const dm=Math.max(...D.days.map(d=>d.none),0);
+  $('cDay').innerHTML=D.days.length?`<div class="daily">${D.days.map(d=>`<div style="height:${dm?Math.max(2,100*d.none/dm):2}%" title="${d.date}: ${d.none} sin marca"></div>`).join('')}</div><div class="dl">${D.days.map(d=>`<span>${+d.date.slice(-2)}</span>`).join('')}</div><div class="note" style="margin-top:6px">Máximo ${dm} empleados en un día.</div>`:'<div class="empty">El archivo no trae anomalías diarias.</div>';
+  table(v);select(v);
+}
+const COLS=[['id','ID',r=>esc(r.id)],['name','Empleado',r=>esc(r.name)],['dept','Depto.',r=>esc(r.dept)],
+  ['att','Días trabajados',r=>r.att+' de '+r.stdDays],['absent','Ausente',r=>r.absent],
+  ['actMin','Horas trabajadas',r=>H(r.actMin)],['stdMin','Horas esperadas',r=>H(r.stdMin)],
+  ['lateM','Tardanza min',r=>r.lateM+r.leM],['otMin','Extra',r=>H(r.otMin)],['fl','Alertas',r=>flags(r).map(f=>`<span class="pill ${f[0]}">${f[1]}</span>`).join(' ')]];
+function table(v){
+  const arr=[...v].sort((a,b)=>{const x=a[sortK],y=b[sortK];return (typeof x==='string'?x.localeCompare(y):(x-y))*sortDir});
+  const T=k=>arr.reduce((t,r)=>t+r[k],0);
+  $('tbl').innerHTML=`<thead><tr>${COLS.map(c=>`<th scope="col"><button data-sort="${c[0]}">${c[1]}${sortK===c[0]?(sortDir>0?' ▲':' ▼'):''}</button></th>`).join('')}</tr></thead>
+  <tbody>${arr.map(r=>`<tr tabindex="0" data-id="${esc(r.id)}" class="${r.id===cur?'sel':''}">${COLS.map(c=>`<td>${c[2](r)}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${COLS.length}" class="empty">Ningún empleado coincide.</td></tr>`}</tbody>
+  <tfoot><tr><td></td><td>Total (${arr.length})</td><td></td><td>${T('att')} de ${T('stdDays')}</td><td>${T('absent')}</td><td>${H(T('actMin'))}</td><td>${H(T('stdMin'))}</td><td>${T('lateM')+T('leM')}</td><td>${H(T('otMin'))}</td><td></td></tr></tfoot>`;
+}
+function select(v){
+  const arr=[...v].sort((a,b)=>a.name.localeCompare(b.name));
+  $('emp').innerHTML=arr.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+  if(!arr.find(r=>r.id===cur))cur=arr[0]?.id??null;
+  $('emp').value=cur??'';calendar();
+}
+function calendar(){
+  const e=D.emps.find(r=>r.id===cur);
+  if(!e){$('cal').innerHTML='<div class="empty" style="grid-column:1/-1">Elige un empleado.</div>';$('cstats').innerHTML='';return}
+  $('calTitle').textContent=e.name;
+  $('calSub').textContent=e.dept+' · '+e.id+' · '+MES[D.m-1]+' de '+D.y;
+  const work=e.cal.filter(c=>c.st==='ok'||c.st==='late').length, sc=e.cal.filter(c=>c.st!=='off').length;
+  $('cstats').innerHTML=`<div><b>${e.att} de ${e.stdDays}</b><span>días trabajados</span></div><div><b>${e.absent}</b><span>días ausente</span></div>
+   <div><b>${H(e.actMin)} h</b><span>según reloj (esperadas ${H(e.stdMin)} h)</span></div><div><b>${H(e.sumMin)} h</b><span>suma de los días del calendario</span></div>
+   <div><b>${e.lateM+e.leM} min</b><span>tardanza y salida temprana</span></div><div><b>${H(e.otMin)} h</b><span>horas extra</span></div>`;
+  const first=(e.cal[0].date.getDay()+6)%7; /* lunes primero */
+  const sym={ok:'✓',late:'T',half:'½',abs:'✗',off:'·'};
+  let h=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(d=>`<div class="dh">${d}</div>`).join('')+'<div class="c blank"></div>'.repeat(first);
+  h+=e.cal.map(c=>{
+    const t=c.st==='half'?`Marca ${c.in}`:(c.in&&c.out?`${c.in} – ${c.out}`:'');
+    const lt=c.lm?`<div class="t s-late">${c.lm.l?'tarde '+c.lm.l+' min':''}${c.lm.l&&c.lm.e?' · ':''}${c.lm.e?'salió '+c.lm.e+' min antes':''}</div>`:'';
+    return `<div class="c ${c.st}"><div class="d"><span>${c.date.getDate()}</span><b class="s-${c.st}">${sym[c.st]}</b></div>${c.min?`<div class="h">${H(c.min)} h</div>`:''}<div class="t">${t}</div>${lt}</div>`}).join('');
+  $('cal').innerHTML=h;
+}
+function filters(){
+  const ds=['Todos',...[...new Set(D.emps.map(e=>e.dept))].sort()];
+  $('filters').innerHTML=`<span class="note">Departamento</span>`+ds.map(d=>`<button class="chip" aria-pressed="${d===dept}" data-d="${esc(d)}">${esc(d)}</button>`).join('');
+}
+function init(){filters();paint()}
+
+/* ---------- eventos ---------- */
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=e=>{if(e.target.files[0])loadFile(e.target.files[0]);e.target.value=''};
+const dz=$('drop');
+['dragover','dragenter'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('over')}));
+['dragleave','drop'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.remove('over')}));
+dz.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)loadFile(f)});
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();if(!dz.contains(e.target)&&e.dataTransfer.files[0])loadFile(e.dataTransfer.files[0])});
+$('filters').onclick=e=>{const b=e.target.closest('[data-d]');if(b){dept=b.dataset.d;filters();paint()}};
+['q','onlyNov'].forEach(i=>$(i).addEventListener('input',paint));
+$('tbl').addEventListener('click',e=>{
+  const b=e.target.closest('[data-sort]');
+  if(b){const k=b.dataset.sort;if(k==='fl')return;if(sortK===k)sortDir*=-1;else{sortK=k;sortDir=(k==='name'||k==='id'||k==='dept')?1:-1}paint();return}
+  const r=e.target.closest('tr[data-id]');if(r){cur=r.dataset.id;paint();$('calcard').scrollIntoView({behavior:'smooth',block:'start'})}});
+$('tbl').addEventListener('keydown',e=>{if(e.key==='Enter'){const r=e.target.closest('tr[data-id]');if(r){cur=r.dataset.id;paint();$('calcard').scrollIntoView({block:'start'})}}});
+$('emp').onchange=e=>{cur=e.target.value;paint()};
+const step=d=>{const o=[...$('emp').options].map(x=>x.value);if(!o.length)return;cur=o[(o.indexOf(cur)+d+o.length)%o.length];paint()};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('copy').onclick=async()=>{
+  const v=visible();const hd=COLS.filter(c=>c[0]!=='fl').map(c=>c[1]);
+  const tsv=[hd,...v.map(r=>[r.id,r.name,r.dept,r.att+' de '+r.stdDays,r.absent,H(r.actMin),H(r.stdMin),r.lateM+r.leM,H(r.otMin)])].map(r=>r.join('\t')).join('\n');
+  try{await navigator.clipboard.writeText(tsv);$('copy').textContent='Copiado ✓'}catch(e){$('copy').textContent='No se pudo copiar'}
+  setTimeout(()=>$('copy').textContent='Copiar tabla',1800)};
+init();
+</script>
+
+</body></html>
